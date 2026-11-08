@@ -3435,6 +3435,66 @@ button.tg-kb__col:disabled {
   padding: 2px 0;
 }
 
+/* ---------- Окошко «вышла новая версия» (внутри обычного диалога Foundry) ---------- */
+
+.tavern-games.tg-update {
+  max-width: 500px;
+  padding: 12px 14px;
+  border-radius: var(--tg-r-m);
+  background: var(--tg-surface);
+  box-shadow: inset 0 0 0 1px var(--tg-line);
+  color: var(--tg-ink-2);
+  font-size: var(--tg-fs-14);
+  line-height: 1.45;
+}
+
+.tg-update p {
+  margin: 0 0 8px;
+}
+
+.tg-update p:last-child {
+  margin-bottom: 0;
+}
+
+.tg-update .tg-update__lead {
+  color: var(--tg-ink);
+}
+
+.tg-update h4 {
+  margin: 10px 0 4px;
+  padding: 0;
+  border: 0;
+  color: var(--tg-ink);
+  font-family: var(--tg-font-display);
+  font-size: var(--tg-fs-15);
+  font-weight: 700;
+}
+
+.tg-update ul {
+  max-height: 260px;
+  margin: 0 0 8px;
+  padding-left: 18px;
+  overflow-y: auto;
+}
+
+.tg-update li + li {
+  margin-top: 4px;
+}
+
+.tg-update .tg-update__more,
+.tg-update .tg-update__how {
+  color: var(--tg-ink-3);
+  font-size: var(--tg-fs-12);
+}
+
+.tg-update a {
+  color: var(--tg-accent);
+}
+
+[data-tg-theme="parchment"].tg-update a {
+  color: var(--tg-accent-strong);
+}
+
 /* =========================================================================
    Анимации
    ========================================================================= */

@@ -164,6 +164,7 @@ export const Host = {
           user: user?.active ? user : game.user,
           alias: seat?.name ?? table.title,
           flavor: table.title,
+          table: table.id,
         });
       },
     };

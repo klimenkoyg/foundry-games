@@ -67,6 +67,8 @@ export default {
   rollEvents: ["rolled"],
   // Следующий бросок бота — не раньше, чем докатится прошлый.
   minBotDelay: 800,
+  // И у людей: пока прошлые кости не легли, «Бросить» и «Записать» выключены.
+  waitForDice: true,
 
   rulesTerms(o) {
     const terms = [t("Pig.termTarget", { target: o.target })];

@@ -11,6 +11,8 @@ export const SETTINGS = {
   sounds: "sounds",
   announce: "announce",
   lastGame: "lastGame",
+  updateCheck: "updateCheck",
+  updateState: "updateState",
 };
 
 export const THEMES = ["tavern", "parchment"];

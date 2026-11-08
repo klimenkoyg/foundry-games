@@ -12,6 +12,7 @@ import { listGames } from "./foundry/registry.mjs";
 import { registerSettings } from "./foundry/settings.mjs";
 import { Store } from "./foundry/store.mjs";
 import { registerQueries } from "./foundry/transport.mjs";
+import { checkForUpdate } from "./foundry/update-check.mjs";
 
 /** Кнопка на панели: ведущему — лобби, игроку — вернуть окна столов. */
 function openPanel() {
@@ -43,6 +44,10 @@ Hooks.once("ready", () => {
     createTable: (config) => Host.createTable(config),
     removeTable: (tableId, options) => Host.removeTable(tableId, options),
   };
+  // Вышла новая версия — ведущему окошко «что нового». Чуть позже: пусть мир сначала загрузится.
+  if (game.user.isGM) {
+    setTimeout(() => checkForUpdate().catch((err) => console.warn(`${MODULE_ID} | проверка обновлений`, err)), 4000);
+  }
 });
 
 // Ведущий вошёл или вышел — возможно, хост столов теперь этот клиент; игроку досылаем его скрытое.

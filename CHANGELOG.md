@@ -1,5 +1,16 @@
 # Что нового в «Таверне»
 
+## Готовится
+
+- «Свинья»: пока прошлые кости не легли, «Бросить» и «Записать» не нажимаются. Раньше лишние щелчки
+  вставали в очередь, и кости бросались по нескольку раз подряд. С Dice So Nice кнопки ждут,
+  пока приземлятся 3D-кости.
+- Когда выходит новая версия «Таверны», ведущему при входе в мир показывается окошко: что нового
+  и как обновить. «Понятно» — больше не показывать для этой версии, «Напомнить завтра» — показать
+  снова через день. Выключается в настройках модуля: «Сообщать о новых версиях».
+
+**English.** Pig: Roll and Bank stay disabled until the previous dice have landed (with Dice So Nice, until the 3D dice settle), so extra clicks no longer roll several times in a row. When a new version of Tavern Games is out, the GM gets a window on entering the world with what's new and how to update; turn it off with “Tell me about new versions” in the module settings.
+
 ## 0.2.0
 
 - Новая игра — **«Свинья»**: бросай сколько хочешь и записывай набранное; выпала единица —

@@ -11,7 +11,7 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
 }
 
-async function show(roll, { user, flavor, alias }) {
+async function show(roll, { user, flavor, alias, table }) {
   const mode = setting(SETTINGS.chatRolls);
   if (mode === "silent") {
     if (game.dice3d) await withTimeout(game.dice3d.showForRoll(roll, user ?? game.user, true), DSN_TIMEOUT);
@@ -21,7 +21,9 @@ async function show(roll, { user, flavor, alias }) {
   const options = CONFIG.ChatMessage?.modes
     ? { messageMode: mode === "gm" ? "gm" : "public" }
     : { rollMode: mode === "gm" ? "gmroll" : "publicroll" };
-  const message = roll.toMessage({ flavor, speaker: { alias } }, options);
+  // Метка стола: по ней окно стола узнаёт, что его кости ещё летят (manager.mjs).
+  const data = { flavor, speaker: { alias }, ...(table && { flags: { [MODULE_ID]: { table } } }) };
+  const message = roll.toMessage(data, options);
   if (game.dice3d) {
     const created = await message;
     await withTimeout(game.dice3d.waitFor3DAnimationByMessageID?.(created?.id) ?? Promise.resolve(), DSN_TIMEOUT);
@@ -32,7 +34,7 @@ async function show(roll, { user, flavor, alias }) {
 
 /**
  * dice: [{ sides, count }] → number[][] (по массиву на запись).
- * opts: { secret, user, flavor, alias }
+ * opts: { secret, user, flavor, alias, table }
  */
 export async function rollDice(dice, opts = {}) {
   const formula = dice.map((d) => `${d.count}d${d.sides}`).join(" + ");

@@ -16,6 +16,12 @@ import { openRules } from "./rules-app.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
 const LOG_LINES = 40;
+/** Сколько катятся кости на сукне (tg-tumble и перелистывание граней). */
+const TUMBLE_MS = 650;
+/** Ход прошёл, а новое состояние стола всё не приходит — через столько снимаем замок сами. */
+const SENT_GRACE_MS = 3000;
+/** Dice So Nice не сообщил, что кости легли, — через столько считаем, что легли. */
+const DSN_GRACE_MS = 8000;
 
 export function resolveTheme(table) {
   const override = setting(SETTINGS.themeOverride);
@@ -52,6 +58,10 @@ export class TableApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.seenSeq = null;   // до какого события этот клиент уже всё видел
     this.ctx = null;
     this.silentClose = false;
+    // Игры с ui.waitForDice: пока прошлые кости не легли, ходить нельзя.
+    this.sentRev = null;       // ход отправлен при этой ревизии стола — ждём новую
+    this.tumbleUntil = 0;      // до этого времени кости катятся по сукну
+    this.flying = new Set();   // 3D-броски этого стола, которые ещё летят на этом экране
   }
 
   static DEFAULT_OPTIONS = {
@@ -120,6 +130,32 @@ export class TableApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ parts: ["board"] });
   }
 
+  /* ---------------- кости ещё летят ---------------- */
+
+  /** Ждём ли, пока лягут прошлые кости (тогда кнопки хода выключены). */
+  get diceBusy() {
+    if (!this.entry?.ui.waitForDice) return false;
+    return this.sentRev !== null || Date.now() < this.tumbleUntil || this.flying.size > 0;
+  }
+
+  /** Через ms замок может сняться сам — тогда включить кнопки. */
+  wakeIn(ms) {
+    setTimeout(() => {
+      if (this.rendered && !this.diceBusy) this.rerenderBoard();
+    }, ms + 20);
+  }
+
+  /** Dice So Nice начал или закончил показывать бросок этого стола (см. manager.mjs). */
+  diceFlying(messageId, flying) {
+    const was = this.diceBusy;
+    if (flying) {
+      this.flying.add(messageId);
+      setTimeout(() => this.diceFlying(messageId, false), DSN_GRACE_MS);
+    } else if (!this.flying.delete(messageId)) return;
+    // Перерисовываем, только если кнопки меняются: иначе оборвали бы катящиеся по сукну кости.
+    if (this.rendered && was !== this.diceBusy) this.rerenderBoard();
+  }
+
   buildContext() {
     const table = this.table;
     const entry = this.entry;
@@ -136,6 +172,19 @@ export class TableApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const hostMine = (seatId) => (user.isGM ? Host.privateFor(table.id, seatId) : null);
     const mine = me ? (hostMine(me.id) ?? Privates.get(table.id, me.id)) : null;
     if (this.seenSeq === null) this.seenSeq = table.seq;
+    const fresh = table.events.filter((e) => e.seq > this.seenSeq);
+    const animate = motionOn();
+
+    if (entry.ui.waitForDice) {
+      // Отправленный ход дошёл — стол уже новый.
+      if (this.sentRev !== null && table.rev !== this.sentRev) this.sentRev = null;
+      // Только что брошенные кости катятся по сукну — ждём, пока лягут.
+      const rollEvents = entry.ui.rollEvents ?? [];
+      if (animate && fresh.some((e) => rollEvents.includes(e.type))) {
+        this.tumbleUntil = Date.now() + TUMBLE_MS;
+        this.wakeIn(TUMBLE_MS);
+      }
+    }
 
     const ctx = {
       app: this,
@@ -154,8 +203,9 @@ export class TableApp extends HandlebarsApplicationMixin(ApplicationV2) {
       mine,
       isGM: user.isGM,
       ui: this.ui,
-      fresh: table.events.filter((e) => e.seq > this.seenSeq),
-      animate: motionOn(),
+      fresh,
+      animate,
+      busy: this.diceBusy,
       seat: seatById,
       name: (id) => seatById(id)?.name ?? "?",
       privateOf: hostMine,
@@ -262,6 +312,7 @@ export class TableApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const ctx = this.ctx;
     if (partId !== "board" || context.missing || !ctx) return context;
     const board = ctx.entry.ui.board(ctx) ?? {};
+    if (ctx.busy && board.buttons) board.buttons = board.buttons.map((b) => ({ ...b, disabled: true }));
     return {
       ...context,
       me: ctx.me ? this.seatVm(ctx, ctx.me, { large: true }) : null,
@@ -311,11 +362,30 @@ export class TableApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Отправить ход ведущему от имени места, за которое сейчас ходит этот пользователь. */
   async send(action, seatId = this.ctx?.acting?.id) {
     if (!seatId) return { ok: false, error: "notYourTurn" };
-    return sendAction(this.tableId, seatId, action);
+    const wait = Boolean(this.entry?.ui.waitForDice);
+    const rev = this.table?.rev ?? null;
+    if (wait) {
+      // Кнопки выключены, пока ведущий не бросит кости и не пришлёт новый стол.
+      this.sentRev = rev;
+      this.rerenderBoard();
+    }
+    const res = await sendAction(this.tableId, seatId, action);
+    if (wait && this.sentRev === rev) {
+      const unlock = () => {
+        if (this.sentRev !== rev) return;
+        this.sentRev = null;
+        if (this.rendered && !this.diceBusy) this.rerenderBoard();
+      };
+      // Ход не прошёл — снимаем замок сразу; прошёл — новый стол придёт следом, но на всякий случай есть таймер.
+      if (!res.ok) unlock();
+      else setTimeout(unlock, SENT_GRACE_MS);
+    }
+    return res;
   }
 
   static #onGame(event, target) {
-    if (!this.ctx) return;
+    // Второй щелчок, пока не легли прошлые кости, — мимо (кнопка могла ещё не успеть выключиться).
+    if (!this.ctx || this.diceBusy) return;
     this.ctx.entry.ui.onAction?.(this.ctx, target.dataset.op, target.dataset.arg, target, event);
   }
 

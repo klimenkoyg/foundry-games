@@ -21,6 +21,10 @@ export const Manager = {
       if (!silent) this.dismissed.add(tableId);
     });
     Hooks.on(`${MODULE_ID}.private`, (tableId) => this.apps.get(tableId)?.refresh());
+    // Dice So Nice: пока 3D-кости стола летят на этом экране, ходить за этим столом нельзя.
+    const tableOf = (messageId) => game.messages?.get(messageId)?.getFlag?.(MODULE_ID, "table");
+    Hooks.on("diceSoNiceRollStart", (messageId) => this.apps.get(tableOf(messageId))?.diceFlying(messageId, true));
+    Hooks.on("diceSoNiceRollComplete", (messageId) => this.apps.get(tableOf(messageId))?.diceFlying(messageId, false));
     this.ready = true;
     this.refresh();
   },

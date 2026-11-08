@@ -65,4 +65,7 @@ export function registerSettings({ onTables, onLook }) {
     onChange: onLook,
   });
   reg(SETTINGS.sounds, { ...name("sounds"), scope: "client", config: true, type: Boolean, default: true });
+  // «Вышла новая версия»: у каждого ведущего своё — проверять ли и что уже показали (foundry/update-check.mjs).
+  reg(SETTINGS.updateCheck, { ...name("updateCheck"), scope: "client", config: true, type: Boolean, default: true });
+  reg(SETTINGS.updateState, { scope: "client", config: false, type: Object, default: {} });
 }

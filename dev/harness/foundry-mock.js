@@ -144,7 +144,30 @@
   window.ui = {
     notifications: Object.fromEntries(["info", "warn", "error"].map((level) => [level, (msg) => window.__harness?.toast?.(level, msg)])),
   };
-  window.ChatMessage = { create: async (data) => { window.__harness?.chat?.(data); return { id: Math.random().toString(36).slice(2) }; } };
+  const messages = new Map();
+  game.messages = { get: (id) => messages.get(id) ?? null };
+  window.ChatMessage = {
+    create: async (data) => {
+      window.__harness?.chat?.(data);
+      const message = { id: Math.random().toString(36).slice(2), flags: clone(data.flags ?? {}), getFlag: (scope, key) => message.flags[scope]?.[key] };
+      messages.set(message.id, message);
+      return message;
+    },
+  };
+
+  // ?dsn=1 — подобие Dice So Nice: кости из чата «летят» DSN_MS, хуки — как у настоящего модуля.
+  const DSN_MS = 1800;
+  if (params.has("dsn")) {
+    const landed = new Map();
+    game.dice3d = {
+      waitFor3DAnimationByMessageID: (id) => landed.get(id) ?? Promise.resolve(true),
+      showForRoll: () => new Promise((resolve) => setTimeout(() => resolve(true), DSN_MS)),
+      _fly(id) {
+        Hooks.callAll("diceSoNiceRollStart", id, {});
+        landed.set(id, new Promise((resolve) => setTimeout(() => { Hooks.callAll("diceSoNiceRollComplete", id); resolve(true); }, DSN_MS)));
+      },
+    };
+  }
 
   window.Roll = class Roll {
     constructor(formula) { this.formula = formula; this.dice = []; }
@@ -155,7 +178,11 @@
       });
       return this;
     }
-    async toMessage(data) { return ChatMessage.create({ content: `<p>🎲 ${this.formula}: ${this.dice.map((d) => d.results.map((r) => r.result).join(", ")).join(" | ")}</p>`, ...data }); }
+    async toMessage(data) {
+      const message = await ChatMessage.create({ content: `<p>🎲 ${this.formula}: ${this.dice.map((d) => d.results.map((r) => r.result).join(", ")).join(" | ")}</p>`, ...data });
+      game.dice3d?._fly?.(message.id);
+      return message;
+    }
   };
 
   /* ---------- Handlebars: помощники Foundry ---------- */
