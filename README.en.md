@@ -10,6 +10,8 @@ from character sheets, and everyone sees the same table.
   <img src="docs/screens/en/farkle.webp" width="640" alt="The Dice table: seats with token portraits, dice on the felt, action buttons and the GM strip">
 </p>
 
+**[All modules by the author: Toxic's modules](https://toxicmodules.com/en.html)**
+
 ## Installation
 
 In Foundry: **Add-on Modules → Install Module**, paste the manifest URL at the bottom:
